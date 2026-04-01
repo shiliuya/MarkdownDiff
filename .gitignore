@@ -1,0 +1,21 @@
+# Test data (large files)
+test1_old.md
+test1_new.md
+
+# Dev/test files
+test.js
+test_large.js
+test_merge.html
+test_word_diff.html
+test_word_level.html
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/

@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Markdown Diff 对比工具</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #4fc3f7;
+            font-size: 2rem;
+            text-shadow: 0 0 10px rgba(79, 195, 247, 0.3);
+        }
+
+        .upload-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .upload-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-box:hover {
+            border-color: #4fc3f7;
+            background: rgba(79, 195, 247, 0.1);
+        }
+
+        .upload-box.dragover {
+            border-color: #4fc3f7;
+            background: rgba(79, 195, 247, 0.2);
+        }
+
+        .upload-box h3 {
+            color: #4fc3f7;
+            margin-bottom: 10px;
+            font-size: 1.1rem;
+        }
+
+        .upload-box p {
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .upload-box input[type="file"] {
+            display: none;
+        }
+
+        .file-name {
+            margin-top: 15px;
+            padding: 8px 15px;
+            background: rgba(79, 195, 247, 0.2);
+            border-radius: 6px;
+            font-size: 0.9rem;
+            color: #4fc3f7;
+            word-break: break-all;
+        }
+
+        .btn-section {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4fc3f7 0%, #29b6f6 100%);
+            color: #1a1a2e;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(79, 195, 247, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e0e0e0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .options {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .option-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .option-group label {
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .option-group select,
+        .option-group input[type="number"] {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e0e0e0;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .result-section {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .result-header h3 {
+            color: #4fc3f7;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9rem;
+            flex-wrap: wrap;
+        }
+
+        .stat-added { color: #4caf50; }
+        .stat-removed { color: #f44336; }
+        .stat-modified { color: #ff9800; }
+        .stat-unchanged { color: #888; }
+
+        .diff-output {
+            padding: 20px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .diff-line {
+            display: flex;
+            padding: 4px 10px;
+            border-radius: 3px;
+            margin: 2px 0;
+        }
+
+        .diff-line.added {
+            background: rgba(76, 175, 80, 0.2);
+            border-left: 4px solid #4caf50;
+        }
+
+        .diff-line.removed {
+            background: rgba(244, 67, 54, 0.2);
+            border-left: 4px solid #f44336;
+        }
+
+        .diff-line.modified-old {
+            background: rgba(244, 67, 54, 0.15);
+            border-left: 4px solid #f44336;
+            text-decoration: line-through;
+            opacity: 0.7;
+        }
+
+        .diff-line.modified-new {
+            background: rgba(76, 175, 80, 0.15);
+            border-left: 4px solid #4caf50;
+        }
+
+        .diff-line.unchanged {
+            color: #888;
+        }
+
+        .diff-line.header {
+            color: #4fc3f7;
+            background: rgba(79, 195, 247, 0.1);
+            font-weight: bold;
+            margin: 20px 0 10px 0;
+            padding: 10px;
+            border-left: none;
+        }
+
+        .diff-line.section-header {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            font-weight: bold;
+            margin: 15px 0 5px 0;
+            padding: 8px 10px;
+            border-left: none;
+        }
+
+        .line-num {
+            min-width: 40px;
+            color: #666;
+            text-align: right;
+            padding-right: 12px;
+            user-select: none;
+            font-size: 0.85rem;
+        }
+
+        .line-content {
+            flex: 1;
+        }
+
+        .line-sign {
+            min-width: 25px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .line-sign.plus { color: #4caf50; }
+        .line-sign.minus { color: #f44336; }
+        .line-sign.tilde { color: #ff9800; }
+        .line-sign.caret { color: #9c27b0; }
+        .line-sign.space { color: #666; }
+
+        .change-type-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .badge-added { background: rgba(76, 175, 80, 0.3); color: #4caf50; }
+        .badge-removed { background: rgba(244, 67, 54, 0.3); color: #f44336; }
+        .badge-modified { background: rgba(255, 152, 0, 0.3); color: #ff9800; }
+        .badge-moved { background: rgba(156, 39, 176, 0.3); color: #ce93d8; }
+
+        /* 内联差异高亮 - Word修订模式风格 */
+        .inline-add {
+            background: rgba(76, 175, 80, 0.3);
+            color: #4caf50;
+            padding: 1px 2px;
+            border-radius: 2px;
+            text-decoration: underline;
+            text-decoration-color: #4caf50;
+        }
+
+        .inline-del {
+            background: rgba(244, 67, 54, 0.3);
+            color: #f44336;
+            padding: 1px 2px;
+            border-radius: 2px;
+            text-decoration: line-through;
+            text-decoration-color: #f44336;
+        }
+
+        /* 并排对比视图 */
+        .side-by-side-view {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0;
+            overflow: hidden;
+        }
+
+        .side-panel {
+            overflow: auto;
+            max-height: 600px;
+        }
+
+        .side-panel-left {
+            border-right: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .side-panel-header {
+            position: sticky;
+            top: 0;
+            background: rgba(30, 30, 50, 0.95);
+            padding: 10px 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-weight: bold;
+            color: #4fc3f7;
+            z-index: 10;
+        }
+
+        .side-panel-content {
+            padding: 0;
+        }
+
+        .sync-line {
+            display: flex;
+            min-height: 24px;
+            line-height: 1.6;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.85rem;
+        }
+
+        .sync-line:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .sync-line-num {
+            min-width: 45px;
+            padding: 0 8px;
+            color: #666;
+            text-align: right;
+            background: rgba(0, 0, 0, 0.2);
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .sync-line-content {
+            flex: 1;
+            padding: 0 10px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .sync-line.added {
+            background: rgba(76, 175, 80, 0.15);
+        }
+        .sync-line.added .sync-line-num {
+            background: rgba(76, 175, 80, 0.3);
+            color: #4caf50;
+        }
+
+        .sync-line.removed {
+            background: rgba(244, 67, 54, 0.15);
+        }
+        .sync-line.removed .sync-line-num {
+            background: rgba(244, 67, 54, 0.3);
+            color: #f44336;
+        }
+
+        .sync-line.modified {
+            background: rgba(255, 152, 0, 0.1);
+        }
+
+        .sync-line.unchanged {
+            color: #999;
+        }
+
+        /* 连接线 */
+        .diff-connector {
+            position: absolute;
+            left: 50%;
+            width: 2px;
+            background: rgba(79, 195, 247, 0.3);
+        }
+
+        /* Unified Diff 视图改进 */
+        .unified-diff {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        }
+
+        .unified-line {
+            display: flex;
+            line-height: 1.8;
+        }
+
+        .unified-line:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .unified-line.old-num, .unified-line.new-num {
+            min-width: 45px;
+            padding: 0 8px;
+            color: #666;
+            text-align: right;
+            background: rgba(0, 0, 0, 0.15);
+            user-select: none;
+        }
+
+        .unified-line.sign {
+            min-width: 25px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .unified-line.content {
+            flex: 1;
+            padding: 0 10px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        /* Word修订模式样式 */
+        .word-revision-line {
+            padding: 8px 15px;
+            line-height: 1.8;
+            border-left: 3px solid transparent;
+            margin: 1px 0;
+        }
+
+        .word-revision-line:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .word-revision-line.has-change {
+            border-left-color: #ff9800;
+        }
+
+        .revision-track {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 0.95rem;
+        }
+
+        .revision-del {
+            background: #ffd7d7;
+            color: #d00;
+            text-decoration: line-through;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+
+        .revision-add {
+            background: #d4edbc;
+            color: #060;
+            text-decoration: underline;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+
+        /* 视图切换 */
+        .view-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .view-tab {
+            padding: 8px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            cursor: pointer;
+            color: #888;
+            transition: all 0.2s;
+        }
+
+        .view-tab.active {
+            background: rgba(79, 195, 247, 0.2);
+            border-color: #4fc3f7;
+            color: #4fc3f7;
+        }
+
+        .view-tab:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .upload-section {
+                grid-template-columns: 1fr;
+            }
+
+            .btn-section {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .options {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .stats {
+                flex-direction: column;
+                gap: 5px;
+            }
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .empty-state p {
+            margin-top: 10px;
+        }
+
+        /* 侧边对比视图 */
+        .side-by-side {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .side-panel {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .side-panel h4 {
+            color: #4fc3f7;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* 图例 */
+        .legend {
+            display: flex;
+            gap: 15px;
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            font-size: 0.85rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+        }
+
+        .legend-color.added { background: #4caf50; }
+        .legend-color.removed { background: #f44336; }
+        .legend-color.modified { background: #ff9800; }
+
+        /* 加载动画 */
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #4fc3f7;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Markdown Diff 对比工具</h1>
+
+        <div class="upload-section">
+            <div class="upload-box" id="upload1">
+                <h3>原始文件 (旧版)</h3>
+                <p>点击或拖拽上传 .md 文件</p>
+                <input type="file" id="file1" accept=".md,.markdown,.txt">
+                <div class="file-name" id="fileName1"></div>
+            </div>
+            <div class="upload-box" id="upload2">
+                <h3>修改文件 (新版)</h3>
+                <p>点击或拖拽上传 .md 文件</p>
+                <input type="file" id="file2" accept=".md,.markdown,.txt">
+                <div class="file-name" id="fileName2"></div>
+            </div>
+        </div>
+
+        <div class="options">
+            <div class="option-group">
+                <label>语言过滤:</label>
+                <select id="languageFilter">
+                    <option value="all">中英文都对比</option>
+                    <option value="chinese">仅对比中文</option>
+                    <option value="english">仅对比英文</option>
+                </select>
+            </div>
+            <div class="option-group">
+                <label>对比粒度:</label>
+                <select id="diffGranularity">
+                    <option value="line" selected>按行</option>
+                    <option value="paragraph">按段落</option>
+                    <option value="word">精确词级</option>
+                </select>
+            </div>
+            <div class="option-group">
+                <label>
+                    <input type="checkbox" id="showUnchanged" checked>
+                    显示未修改内容
+                </label>
+            </div>
+            <div class="option-group">
+                <label>
+                    <input type="checkbox" id="showInlineDiff" checked>
+                    显示行内差异
+                </label>
+            </div>
+        </div>
+
+        <div class="btn-section">
+            <button class="btn btn-primary" id="compareBtn">开始对比</button>
+            <button class="btn btn-primary" id="refreshBtn" style="background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);">刷新对比</button>
+            <button class="btn btn-secondary" id="clearBtn">清空</button>
+            <button class="btn btn-secondary" id="copyBtn">复制结果</button>
+            <button class="btn btn-secondary" id="downloadBtn">下载报告</button>
+        </div>
+
+        <div class="result-section">
+            <div class="result-header">
+                <h3>对比结果</h3>
+                <div class="stats" id="stats"></div>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color added"></div>
+                    <span>新增</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color removed"></div>
+                    <span>删除</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color modified"></div>
+                    <span>修改</span>
+                </div>
+                <div class="legend-item" style="margin-left: 20px; padding-left: 20px; border-left: 1px solid rgba(255,255,255,0.2);">
+                    <span class="revision-del" style="padding: 2px 6px;">删除词</span>
+                </div>
+                <div class="legend-item">
+                    <span class="revision-add" style="padding: 2px 6px;">新增词</span>
+                </div>
+            </div>
+
+            <div class="diff-output" id="diffOutput">
+                <div class="empty-state">
+                    <p>上传两个 Markdown 文件并点击"开始对比"查看差异</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 核心类 - 重构版 ====================
+
+        // LCS (最长公共子序列) 算法 - 用于精确的词级 diff
+        class LCS {
+            // 计算 LCS 矩阵
+            static lcsMatrix(arr1, arr2) {
+                const m = arr1.length;
+                const n = arr2.length;
+                const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+
+                for (let i = 1; i <= m; i++) {
+                    for (let j = 1; j <= n; j++) {
+                        if (arr1[i - 1] === arr2[j - 1]) {
+                            dp[i][j] = dp[i - 1][j - 1] + 1;
+                        } else {
+                            dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                        }
+                    }
+                }
+                return dp;
+            }
+
+            // 获取 diff 结果
+            static diff(arr1, arr2) {
+                const dp = this.lcsMatrix(arr1, arr2);
+                const result = [];
+                let i = arr1.length, j = arr2.length;
+
+                while (i > 0 || j > 0) {
+                    if (i > 0 && j > 0 && arr1[i - 1] === arr2[j - 1]) {
+                        result.unshift({ type: 'equal', value: arr1[i - 1] });
+                        i--; j--;
+                    } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+                        result.unshift({ type: 'added', value: arr2[j - 1] });
+                        j--;
+                    } else if (i > 0) {
+                        result.unshift({ type: 'removed', value: arr1[i - 1] });
+                        i--;
+                    }
+                }
+                return result;
+            }
+        }
+
+        // 词级 Diff 计算器 - 支持 Word 修订模式风格
+        class WordDiffCalculator {
+            constructor() {
+                // 中文分词正则：按字符分割（对中文更友好）
+                this.chineseCharRegex = /[\u4e00-\u9fff]/;
+            }
+
+            // 将文本分割成词/字符
+            tokenize(text) {
+                if (!text) return [];
+
+                const tokens = [];
+                let i = 0;
+
+                while (i < text.length) {
+                    const char = text[i];
+
+                    // 中文字符单独处理
+                    if (this.chineseCharRegex.test(char)) {
+                        tokens.push(char);
+                        i++;
+                    }
+                    // 英文单词
+                    else if (/[a-zA-Z]/.test(char)) {
+                        let word = '';
+                        while (i < text.length && /[a-zA-Z]/.test(text[i])) {
+                            word += text[i];
+                            i++;
+                        }
+                        tokens.push(word);
+                    }
+                    // 数字
+                    else if (/[0-9]/.test(char)) {
+                        let num = '';
+                        while (i < text.length && /[0-9.]/.test(text[i])) {
+                            num += text[i];
+                            i++;
+                        }
+                        tokens.push(num);
+                    }
+                    // 空格
+                    else if (/\s/.test(char)) {
+                        let space = '';
+                        while (i < text.length && /\s/.test(text[i])) {
+                            space += text[i];
+                            i++;
+                        }
+                        tokens.push(space);
+                    }
+                    // 标点符号
+                    else {
+                        tokens.push(char);
+                        i++;
+                    }
+                }
+
+                return tokens;
+            }
+
+            // 计算两个字符串的词级 diff
+            wordDiff(oldStr, newStr) {
+                const oldTokens = this.tokenize(oldStr);
+                const newTokens = this.tokenize(newStr);
+                return LCS.diff(oldTokens, newTokens);
+            }
+
+            // 生成 Word 修订模式风格的 HTML（合并连续相同类型）
+            generateRevisionHTML(oldStr, newStr) {
+                const diffResult = this.wordDiff(oldStr, newStr);
+
+                // 先合并连续相同类型的 token
+                const merged = this.mergeConsecutiveTypes(diffResult);
+
+                let html = '';
+                let hasChanges = false;
+
+                for (const item of merged) {
+                    const escaped = this.escapeHtml(item.value);
+
+                    if (item.type === 'equal') {
+                        html += escaped;
+                    } else if (item.type === 'removed') {
+                        html += `<span class="revision-del">${escaped}</span>`;
+                        hasChanges = true;
+                    } else if (item.type === 'added') {
+                        html += `<span class="revision-add">${escaped}</span>`;
+                        hasChanges = true;
+                    }
+                }
+
+                return { html, hasChanges };
+            }
+
+            // 合并连续相同类型的 token，并智能重排交替的删除/新增
+            mergeConsecutiveTypes(diffResult) {
+                if (!diffResult || diffResult.length === 0) return [];
+
+                // 第一步：合并连续相同类型
+                const merged = [];
+                let current = { type: diffResult[0].type, value: diffResult[0].value };
+
+                for (let i = 1; i < diffResult.length; i++) {
+                    const item = diffResult[i];
+                    if (item.type === current.type) {
+                        current.value += item.value;
+                    } else {
+                        merged.push(current);
+                        current = { type: item.type, value: item.value };
+                    }
+                }
+                merged.push(current);
+
+                // 第二步：检测并重排交替的 removed/added 模式
+                // 将 [removed, added, removed, added, ...] 转换为 [removed全部, added全部]
+                return this.reorderAlternatingChanges(merged);
+            }
+
+            // 重排交替的删除/新增序列
+            reorderAlternatingChanges(tokens) {
+                const result = [];
+                let i = 0;
+
+                const isWhitespace = (t) => /^\s+$/.test(t.value);
+
+                while (i < tokens.length) {
+                    const token = tokens[i];
+
+                    // 检测交替模式：removed 后面（可能隔空格）有 added
+                    if (token.type === 'removed') {
+                        // 向前查找，看是否有 added（跳过空格类型的 equal）
+                        let lookIdx = i + 1;
+                        while (lookIdx < tokens.length &&
+                               tokens[lookIdx].type === 'equal' &&
+                               isWhitespace(tokens[lookIdx])) {
+                            lookIdx++;
+                        }
+
+                        // 如果找到 added，说明进入交替模式
+                        if (lookIdx < tokens.length && tokens[lookIdx].type === 'added') {
+                            const removedParts = [];
+                            const addedParts = [];
+                            // 缓存的空格，需要加入 added 的开头
+                            let cachedSpace = '';
+
+                            let j = i;
+                            while (j < tokens.length) {
+                                const curr = tokens[j];
+
+                                // 收集 removed
+                                if (curr.type === 'removed') {
+                                    removedParts.push(curr.value);
+                                    j++;
+                                }
+                                // 处理空格 equal
+                                else if (curr.type === 'equal' && isWhitespace(curr)) {
+                                    // 空格加到 removed 末尾
+                                    removedParts.push(curr.value);
+                                    // 缓存空格，下一个 added 会用到
+                                    cachedSpace = curr.value;
+                                    j++;
+                                }
+                                // 收集 added
+                                else if (curr.type === 'added') {
+                                    // 如果有缓存的空格，先加入 added
+                                    if (cachedSpace) {
+                                        addedParts.push(cachedSpace);
+                                        cachedSpace = '';
+                                    }
+                                    addedParts.push(curr.value);
+                                    j++;
+
+                                    // 收集 added 后面紧跟的空格
+                                    while (j < tokens.length &&
+                                           tokens[j].type === 'equal' &&
+                                           isWhitespace(tokens[j])) {
+                                        addedParts.push(tokens[j].value);
+                                        // 这个空格也要缓存给下一个 removed
+                                        cachedSpace = tokens[j].value;
+                                        removedParts.push(tokens[j].value);
+                                        j++;
+                                    }
+                                }
+                                // 其他情况（非空格 equal），退出交替收集
+                                else {
+                                    break;
+                                }
+                            }
+
+                            // 输出合并后的 removed 和 added
+                            if (removedParts.length > 0) {
+                                result.push({ type: 'removed', value: removedParts.join('') });
+                            }
+                            if (addedParts.length > 0) {
+                                result.push({ type: 'added', value: addedParts.join('') });
+                            }
+                            i = j;
+                            continue;
+                        }
+                    }
+
+                    // 不在交替模式，直接加入结果
+                    result.push(token);
+                    i++;
+                }
+
+                return result;
+            }
+
+            // 生成双行对比的 HTML（旧行删除，新行添加）- 合并连续相同类型
+            generateDualLineHTML(oldStr, newStr) {
+                const diffResult = this.wordDiff(oldStr, newStr);
+
+                // 先合并连续相同类型的 token
+                const merged = this.mergeConsecutiveTypes(diffResult);
+
+                let oldLine = '';
+                let newLine = '';
+
+                for (const item of merged) {
+                    const escaped = this.escapeHtml(item.value);
+
+                    if (item.type === 'equal') {
+                        oldLine += escaped;
+                        newLine += escaped;
+                    } else if (item.type === 'removed') {
+                        oldLine += `<span class="inline-del">${escaped}</span>`;
+                    } else if (item.type === 'added') {
+                        newLine += `<span class="inline-add">${escaped}</span>`;
+                    }
+                }
+
+                return { oldLine, newLine };
+            }
+
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+        }
+
+        // 语言过滤器 - 简化版
+        class LanguageFilter {
+            constructor() {
+                this.chineseRegex = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+/g;
+                this.englishRegex = /[a-zA-Z0-9!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]+/g;
+                this.markdownSyntaxRegex = /^[#\-*_`>\[\]()]+\s*/;
+            }
+
+            extractChineseFromLine(line) {
+                const syntaxMatch = line.match(this.markdownSyntaxRegex);
+                const syntax = syntaxMatch ? syntaxMatch[0] : '';
+                const chineseParts = line.match(this.chineseRegex) || [];
+                return (syntax + chineseParts.join('')).trim();
+            }
+
+            extractEnglishFromLine(line) {
+                const syntaxMatch = line.match(this.markdownSyntaxRegex);
+                const syntax = syntaxMatch ? syntaxMatch[0] : '';
+                const englishParts = line.match(this.englishRegex) || [];
+                return (syntax + ' ' + englishParts.join(' ')).trim();
+            }
+
+            getFilteredContent(line, mode) {
+                if (mode === 'chinese') return this.extractChineseFromLine(line);
+                if (mode === 'english') return this.extractEnglishFromLine(line);
+                return line;
+            }
+
+            filterTextByLanguage(text, mode) {
+                if (mode === 'all') return text;
+                const lines = text.split('\n');
+                return lines.map(line => this.getFilteredContent(line, mode)).join('\n');
+            }
+
+            hasLanguage(line, mode) {
+                if (mode === 'chinese') return this.chineseRegex.test(line);
+                if (mode === 'english') return this.englishRegex.test(line);
+                return true;
+            }
+        }
+
+        // 全局词级 Diff 引擎 - 绕过行级匹配，直接对整个文档做词级 diff
+        class GlobalWordDiffEngine {
+            constructor() {
+                this.wordDiff = new WordDiffCalculator();
+                this.languageFilter = new LanguageFilter();
+                this.maxDirectDiffTokens = 5000; // 直接 diff 的最大词数
+                this.maxParagraphTokens = 2000; // 每个段落最大词数
+            }
+
+            // 对整个文档进行词级 diff
+            diff(oldText, newText, languageMode = 'all') {
+                // 按语言过滤
+                const filteredOld = this.languageFilter.filterTextByLanguage(oldText, languageMode);
+                const filteredNew = this.languageFilter.filterTextByLanguage(newText, languageMode);
+
+                // 检查文档大小
+                const oldTokens = this.wordDiff.tokenize(filteredOld);
+                const newTokens = this.wordDiff.tokenize(filteredNew);
+                const totalTokens = oldTokens.length + newTokens.length;
+
+                console.log(`文档统计: 旧文档 ${oldTokens.length} 词, 新文档 ${newTokens.length} 词`);
+
+                if (totalTokens > this.maxDirectDiffTokens) {
+                    console.log('文档较大，使用分段处理模式...');
+                    return this.diffByParagraph(filteredOld, filteredNew);
+                }
+
+                // 小文档：直接进行词级 diff
+                const diffResult = LCS.diff(oldTokens, newTokens);
+                return this.segmentDiffResult(diffResult);
+            }
+
+            // 大文档分段处理：按段落分别做词级 diff
+            diffByParagraph(oldText, newText) {
+                const oldParagraphs = oldText.split(/\n\s*\n/);
+                const newParagraphs = newText.split(/\n\s*\n/);
+                const segments = [];
+
+                // 使用简单的段落匹配策略
+                const matched = new Set();
+
+                for (let ni = 0; ni < newParagraphs.length; ni++) {
+                    const newPara = newParagraphs[ni];
+                    if (!newPara.trim()) continue;
+
+                    const newParaTokens = this.wordDiff.tokenize(newPara);
+
+                    // 寻找最佳匹配的旧段落
+                    let bestMatch = -1;
+                    let bestSimilarity = 0.3; // 最低相似度阈值
+
+                    for (let oi = 0; oi < oldParagraphs.length; oi++) {
+                        if (matched.has(oi)) continue;
+                        const oldPara = oldParagraphs[oi];
+                        if (!oldPara.trim()) continue;
+
+                        const similarity = this.calcSimilarity(newPara, oldPara);
+                        if (similarity > bestSimilarity) {
+                            bestSimilarity = similarity;
+                            bestMatch = oi;
+                        }
+                    }
+
+                    if (bestMatch >= 0) {
+                        matched.add(bestMatch);
+                        const oldPara = oldParagraphs[bestMatch];
+                        const oldParaTokens = this.wordDiff.tokenize(oldPara);
+
+                        // 检查段落大小，决定处理方式
+                        if (oldParaTokens.length + newParaTokens.length > this.maxParagraphTokens) {
+                            // 超大段落：按行分割处理
+                            const lineSegments = this.diffByLine(oldPara, newPara);
+                            segments.push(...lineSegments);
+                        } else {
+                            // 正常大小：做词级 diff
+                            const paraDiff = this.wordDiff.wordDiff(oldPara, newPara);
+                            const paraSegments = this.segmentDiffResult(paraDiff);
+                            segments.push(...paraSegments);
+                        }
+                    } else {
+                        // 没有匹配：新增段落 - 合并为一个连续的 span
+                        const mergedText = newParaTokens.join('');
+                        const html = `<span class="revision-add">${this.escapeHtml(mergedText)}</span>`;
+                        segments.push({ html, hasChanges: true });
+                    }
+                }
+
+                // 处理未匹配的旧段落（删除）- 合并为一个连续的 span
+                for (let oi = 0; oi < oldParagraphs.length; oi++) {
+                    if (matched.has(oi)) continue;
+                    const oldPara = oldParagraphs[oi];
+                    if (!oldPara.trim()) continue;
+
+                    const oldParaTokens = this.wordDiff.tokenize(oldPara);
+                    const mergedText = oldParaTokens.join('');
+                    const html = `<span class="revision-del">${this.escapeHtml(mergedText)}</span>`;
+                    segments.push({ html, hasChanges: true });
+                }
+
+                return segments;
+            }
+
+            // 按行处理超大段落
+            diffByLine(oldPara, newPara) {
+                const oldLines = oldPara.split('\n');
+                const newLines = newPara.split('\n');
+                const segments = [];
+
+                const matchedOld = new Set();
+
+                for (const newLine of newLines) {
+                    if (!newLine.trim()) continue;
+
+                    let bestMatch = -1;
+                    let bestSimilarity = 0.3;
+
+                    for (let oi = 0; oi < oldLines.length; oi++) {
+                        if (matchedOld.has(oi)) continue;
+                        const oldLine = oldLines[oi];
+                        if (!oldLine.trim()) continue;
+
+                        const similarity = this.calcSimilarity(newLine, oldLine);
+                        if (similarity > bestSimilarity) {
+                            bestSimilarity = similarity;
+                            bestMatch = oi;
+                        }
+                    }
+
+                    if (bestMatch >= 0) {
+                        matchedOld.add(bestMatch);
+                        const oldLine = oldLines[bestMatch];
+                        const lineDiff = this.wordDiff.wordDiff(oldLine, newLine);
+                        const lineSegments = this.segmentDiffResult(lineDiff);
+                        segments.push(...lineSegments);
+                    } else {
+                        // 没有匹配：新增行 - 合并为一个连续的 span
+                        const tokens = this.wordDiff.tokenize(newLine);
+                        const mergedText = tokens.join('');
+                        const html = `<span class="revision-add">${this.escapeHtml(mergedText)}</span>`;
+                        segments.push({ html, hasChanges: true });
+                    }
+                }
+
+                for (let oi = 0; oi < oldLines.length; oi++) {
+                    if (matchedOld.has(oi)) continue;
+                    const oldLine = oldLines[oi];
+                    if (!oldLine.trim()) continue;
+
+                    // 删除行 - 合并为一个连续的 span
+                    const tokens = this.wordDiff.tokenize(oldLine);
+                    const mergedText = tokens.join('');
+                    const html = `<span class="revision-del">${this.escapeHtml(mergedText)}</span>`;
+                    segments.push({ html, hasChanges: true });
+                }
+
+                return segments;
+            }
+
+            // 计算文本相似度
+            calcSimilarity(text1, text2) {
+                if (!text1 || !text2) return 0;
+                if (text1 === text2) return 1;
+
+                const tokens1 = new Set(this.wordDiff.tokenize(text1.toLowerCase()));
+                const tokens2 = new Set(this.wordDiff.tokenize(text2.toLowerCase()));
+
+                if (tokens1.size === 0 && tokens2.size === 0) return 1;
+                if (tokens1.size === 0 || tokens2.size === 0) return 0;
+
+                let intersection = 0;
+                for (const t of tokens1) {
+                    if (tokens2.has(t)) intersection++;
+                }
+                const union = tokens1.size + tokens2.size - intersection;
+
+                return intersection / union;
+            }
+
+            // 将 diff 结果按行分段
+            segmentDiffResult(diffResult) {
+                const segments = [];
+                let currentSegment = { tokens: [], type: 'mixed' };
+                let hasChanges = false;
+
+                for (const item of diffResult) {
+                    // 检查是否包含换行
+                    if (item.value.includes('\n')) {
+                        // 先处理当前段落中的内容
+                        const lines = item.value.split('\n');
+
+                        for (let i = 0; i < lines.length; i++) {
+                            if (lines[i]) {
+                                currentSegment.tokens.push({
+                                    type: item.type,
+                                    value: lines[i]
+                                });
+                                if (item.type !== 'equal') hasChanges = true;
+                            }
+
+                            // 换行时，保存当前段落并开始新段落
+                            if (i < lines.length - 1 || (i === lines.length - 1 && item.value.endsWith('\n'))) {
+                                if (currentSegment.tokens.length > 0) {
+                                    currentSegment.hasChanges = hasChanges;
+                                    currentSegment.html = this.generateSegmentHTML(currentSegment);
+                                    segments.push(currentSegment);
+                                }
+                                currentSegment = { tokens: [], type: 'mixed' };
+                                hasChanges = false;
+                            }
+                        }
+                    } else {
+                        currentSegment.tokens.push(item);
+                        if (item.type !== 'equal') hasChanges = true;
+                    }
+                }
+
+                // 处理最后一个段落
+                if (currentSegment.tokens.length > 0) {
+                    currentSegment.hasChanges = hasChanges;
+                    currentSegment.html = this.generateSegmentHTML(currentSegment);
+                    segments.push(currentSegment);
+                }
+
+                return segments;
+            }
+
+            // 生成段落的 HTML（合并连续相同类型）
+            generateSegmentHTML(segment) {
+                // 先合并连续相同类型的 token
+                const merged = this.mergeConsecutiveTypes(segment.tokens);
+
+                let html = '';
+                for (const item of merged) {
+                    const escaped = this.escapeHtml(item.value);
+                    if (item.type === 'equal') {
+                        html += escaped;
+                    } else if (item.type === 'removed') {
+                        html += `<span class="revision-del">${escaped}</span>`;
+                    } else if (item.type === 'added') {
+                        html += `<span class="revision-add">${escaped}</span>`;
+                    }
+                }
+                return html;
+            }
+
+            // 合并连续相同类型的 token，并智能重排交替的删除/新增
+            mergeConsecutiveTypes(tokens) {
+                if (!tokens || tokens.length === 0) return [];
+
+                // 第一步：合并连续相同类型
+                const merged = [];
+                let current = { type: tokens[0].type, value: tokens[0].value };
+
+                for (let i = 1; i < tokens.length; i++) {
+                    const item = tokens[i];
+                    if (item.type === current.type) {
+                        current.value += item.value;
+                    } else {
+                        merged.push(current);
+                        current = { type: item.type, value: item.value };
+                    }
+                }
+                merged.push(current);
+
+                // 第二步：检测并重排交替的 removed/added 模式
+                return this.reorderAlternatingChanges(merged);
+            }
+
+            // 重排交替的删除/新增序列
+            reorderAlternatingChanges(tokens) {
+                const result = [];
+                let i = 0;
+
+                const isWhitespace = (t) => /^\s+$/.test(t.value);
+
+                while (i < tokens.length) {
+                    const token = tokens[i];
+
+                    // 检测交替模式：removed 后面（可能隔空格）有 added
+                    if (token.type === 'removed') {
+                        // 向前查找，看是否有 added（跳过空格类型的 equal）
+                        let lookIdx = i + 1;
+                        while (lookIdx < tokens.length &&
+                               tokens[lookIdx].type === 'equal' &&
+                               isWhitespace(tokens[lookIdx])) {
+                            lookIdx++;
+                        }
+
+                        // 如果找到 added，说明进入交替模式
+                        if (lookIdx < tokens.length && tokens[lookIdx].type === 'added') {
+                            const removedParts = [];
+                            const addedParts = [];
+                            // 缓存的空格，需要加入 added 的开头
+                            let cachedSpace = '';
+
+                            let j = i;
+                            while (j < tokens.length) {
+                                const curr = tokens[j];
+
+                                // 收集 removed
+                                if (curr.type === 'removed') {
+                                    removedParts.push(curr.value);
+                                    j++;
+                                }
+                                // 处理空格 equal
+                                else if (curr.type === 'equal' && isWhitespace(curr)) {
+                                    // 空格加到 removed 末尾
+                                    removedParts.push(curr.value);
+                                    // 缓存空格，下一个 added 会用到
+                                    cachedSpace = curr.value;
+                                    j++;
+                                }
+                                // 收集 added
+                                else if (curr.type === 'added') {
+                                    // 如果有缓存的空格，先加入 added
+                                    if (cachedSpace) {
+                                        addedParts.push(cachedSpace);
+                                        cachedSpace = '';
+                                    }
+                                    addedParts.push(curr.value);
+                                    j++;
+
+                                    // 收集 added 后面紧跟的空格
+                                    while (j < tokens.length &&
+                                           tokens[j].type === 'equal' &&
+                                           isWhitespace(tokens[j])) {
+                                        addedParts.push(tokens[j].value);
+                                        // 这个空格也要缓存给下一个 removed
+                                        cachedSpace = tokens[j].value;
+                                        removedParts.push(tokens[j].value);
+                                        j++;
+                                    }
+                                }
+                                // 其他情况（非空格 equal），退出交替收集
+                                else {
+                                    break;
+                                }
+                            }
+
+                            // 输出合并后的 removed 和 added
+                            if (removedParts.length > 0) {
+                                result.push({ type: 'removed', value: removedParts.join('') });
+                            }
+                            if (addedParts.length > 0) {
+                                result.push({ type: 'added', value: addedParts.join('') });
+                            }
+                            i = j;
+                            continue;
+                        }
+                    }
+
+                    // 不在交替模式，直接加入结果
+                    result.push(token);
+                    i++;
+                }
+
+                return result;
+            }
+
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // 计算统计信息
+            calcStats(diffResult) {
+                let added = 0, removed = 0, unchanged = 0;
+                for (const item of diffResult) {
+                    if (item.type === 'added') added++;
+                    else if (item.type === 'removed') removed++;
+                    else unchanged++;
+                }
+                return { added, removed, unchanged };
+            }
+        }
+
+        // 文本分块器 - 简化版
+        class TextChunker {
+            constructor(languageFilter) {
+                this.languageFilter = languageFilter;
+            }
+
+            chunk(text, granularity, languageMode = 'all') {
+                if (granularity === 'paragraph') {
+                    return this.chunkByParagraph(text, languageMode);
+                }
+                if (granularity === 'word') {
+                    // 词级模式：返回特殊标记
+                    return [{ _isWordLevel: true, text }];
+                }
+                return this.chunkByLine(text, languageMode);
+            }
+
+            chunkByLine(text, languageMode = 'all') {
+                const lines = text.split('\n');
+                return lines.map((line, i) => ({
+                    id: i,
+                    content: line,
+                    filtered: this.languageFilter.getFilteredContent(line, languageMode),
+                    normalized: this.normalize(this.languageFilter.getFilteredContent(line, languageMode)),
+                    hasTargetLang: this.languageFilter.hasLanguage(line, languageMode)
+                }));
+            }
+
+            chunkByParagraph(text, languageMode = 'all') {
+                const paragraphs = text.split(/\n\s*\n/);
+                const chunks = [];
+                let lineOffset = 0;
+
+                paragraphs.forEach((para, pIdx) => {
+                    const lines = para.split('\n');
+                    const startLine = lineOffset;
+                    lineOffset += lines.length + 1;
+
+                    const filteredPara = lines.map(line =>
+                        this.languageFilter.getFilteredContent(line, languageMode)
+                    ).join('\n');
+
+                    chunks.push({
+                        id: pIdx,
+                        content: para,
+                        filtered: filteredPara,
+                        normalized: this.normalize(filteredPara),
+                        startLine,
+                        lineCount: lines.length,
+                        hasTargetLang: lines.some(line => this.languageFilter.hasLanguage(line, languageMode))
+                    });
+                });
+
+                return chunks;
+            }
+
+            normalize(text) {
+                return text.trim().toLowerCase().replace(/\s+/g, ' ');
+            }
+        }
+
+        // 语义对比引擎 - 重构版：更精确的匹配，移除误判的"移动"
+        class SemanticDiffEngine {
+            constructor() {
+                this.languageFilter = new LanguageFilter();
+                this.chunker = new TextChunker(this.languageFilter);
+                this.wordDiff = new WordDiffCalculator();
+                this.globalWordDiff = new GlobalWordDiffEngine();
+            }
+
+            // 计算文本相似度
+            similarity(text1, text2) {
+                if (!text1 || !text2) return 0;
+                if (text1 === text2) return 1;
+
+                // 使用词级 token 进行相似度计算
+                const tokens1 = this.wordDiff.tokenize(text1.toLowerCase());
+                const tokens2 = this.wordDiff.tokenize(text2.toLowerCase());
+
+                const set1 = new Set(tokens1.filter(t => t.trim()));
+                const set2 = new Set(tokens2.filter(t => t.trim()));
+
+                if (set1.size === 0 && set2.size === 0) return 1;
+                if (set1.size === 0 || set2.size === 0) return 0;
+
+                const intersection = new Set([...set1].filter(x => set2.has(x)));
+                const union = new Set([...set1, ...set2]);
+
+                return intersection.size / union.size;
+            }
+
+            // 核心对比算法 - 使用 Myers diff 思想
+            diff(oldText, newText, options = {}) {
+                const { granularity = 'line', languageMode = 'all', similarityThreshold = 0.5 } = options;
+
+                // 词级模式： 直接对整个文档进行词级 diff
+                if (granularity === 'word') {
+                    return this.globalWordDiff.diff(oldText, newText, languageMode);
+                }
+
+                const oldChunks = this.chunker.chunk(oldText, granularity, languageMode);
+                const newChunks = this.chunker.chunk(newText, granularity, languageMode);
+
+                // 使用改进的匹配算法
+                const result = this.computeOptimalMatch(oldChunks, newChunks, similarityThreshold);
+
+                // 添加词级 diff 信息
+                result.forEach(item => {
+                    if (item.type === 'modified') {
+                        item.wordDiff = this.wordDiff.generateRevisionHTML(item.oldContent, item.newContent);
+                        item.dualLineDiff = this.wordDiff.generateDualLineHTML(item.oldContent, item.newContent);
+                    }
+                });
+
+                return result;
+            }
+
+            // 计算最优匹配 - 类似 git diff 的行为
+            computeOptimalMatch(oldChunks, newChunks, threshold) {
+                const results = [];
+                const matchedOld = new Set();
+                const matchedNew = new Set();
+
+                // 第一遍：精确匹配（完全相同的内容）
+                const oldContentMap = new Map();
+                oldChunks.forEach((chunk, idx) => {
+                    if (chunk.normalized && chunk.normalized.length > 0) {
+                        if (!oldContentMap.has(chunk.normalized)) {
+                            oldContentMap.set(chunk.normalized, []);
+                        }
+                        oldContentMap.get(chunk.normalized).push({ ...chunk, idx });
+                    }
+                });
+
+                newChunks.forEach((newChunk, newIdx) => {
+                    if (!newChunk.normalized || newChunk.normalized.length === 0) return;
+
+                    const exactMatches = oldContentMap.get(newChunk.normalized);
+                    if (exactMatches) {
+                        // 找到位置最近的未匹配块
+                        let bestMatch = null;
+                        let bestDist = Infinity;
+
+                        for (const oldChunk of exactMatches) {
+                            if (!matchedOld.has(oldChunk.idx)) {
+                                const dist = Math.abs(oldChunk.id - newChunk.id);
+                                if (dist < bestDist) {
+                                    bestDist = dist;
+                                    bestMatch = oldChunk;
+                                }
+                            }
+                        }
+
+                        if (bestMatch) {
+                            matchedOld.add(bestMatch.idx);
+                            matchedNew.add(newIdx);
+                            results.push({
+                                type: 'unchanged',
+                                oldIndex: bestMatch.id,
+                                newIndex: newChunk.id,
+                                oldContent: bestMatch.content,
+                                newContent: newChunk.content,
+                                similarity: 1
+                            });
+                        }
+                    }
+                });
+
+                // 第二遍：模糊匹配（相似但不完全相同）
+                const oldUnmatched = oldChunks
+                    .map((c, i) => ({ ...c, idx: i }))
+                    .filter(c => !matchedOld.has(c.idx) && c.normalized && c.normalized.length > 0);
+
+                const newUnmatched = newChunks
+                    .map((c, i) => ({ ...c, idx: i }))
+                    .filter(c => !matchedNew.has(c.idx) && c.normalized && c.normalized.length > 0);
+
+                // 使用贪心 + 位置优先的匹配
+                newUnmatched.sort((a, b) => a.id - b.id);
+
+                for (const newChunk of newUnmatched) {
+                    let bestMatch = null;
+                    let bestScore = threshold;
+
+                    for (const oldChunk of oldUnmatched) {
+                        if (matchedOld.has(oldChunk.idx)) continue;
+
+                        const sim = this.similarity(oldChunk.normalized, newChunk.normalized);
+
+                        // 考虑位置因素：位置相近的优先
+                        const posBonus = Math.max(0, 1 - Math.abs(oldChunk.id - newChunk.id) / 20);
+                        const score = sim * 0.8 + posBonus * 0.2;
+
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMatch = oldChunk;
+                        }
+                    }
+
+                    if (bestMatch) {
+                        matchedOld.add(bestMatch.idx);
+                        matchedNew.add(newChunk.idx);
+                        results.push({
+                            type: 'modified',
+                            oldIndex: bestMatch.id,
+                            newIndex: newChunk.id,
+                            oldContent: bestMatch.content,
+                            newContent: newChunk.content,
+                            similarity: bestScore
+                        });
+                    } else {
+                        results.push({
+                            type: 'added',
+                            oldIndex: null,
+                            newIndex: newChunk.id,
+                            oldContent: null,
+                            newContent: newChunk.content,
+                            similarity: 0
+                        });
+                    }
+                }
+
+                // 第三遍：未匹配的旧行标记为删除
+                oldChunks.forEach((oldChunk, oldIdx) => {
+                    if (!matchedOld.has(oldIdx) && oldChunk.normalized && oldChunk.normalized.length > 0) {
+                        results.push({
+                            type: 'removed',
+                            oldIndex: oldChunk.id,
+                            newIndex: null,
+                            oldContent: oldChunk.content,
+                            newContent: null,
+                            similarity: 0
+                        });
+                    }
+                });
+
+                // 按新文档顺序排序，删除的行插入到合适位置
+                results.sort((a, b) => {
+                    const aPos = a.newIndex !== null ? a.newIndex : a.oldIndex + 0.5;
+                    const bPos = b.newIndex !== null ? b.newIndex : b.oldIndex + 0.5;
+                    return aPos - bPos;
+                });
+
+                return results;
+            }
+        }
+
+        // 保留旧的 InlineDiffCalculator 作为备选
+        class InlineDiffCalculator {
+            constructor() {
+                this.wordDiff = new WordDiffCalculator();
+            }
+
+            diff(oldStr, newStr) {
+                const { oldLine, newLine } = this.wordDiff.generateDualLineHTML(oldStr, newStr);
+                return {
+                    oldHighlighted: oldLine,
+                    newHighlighted: newLine
+                };
+            }
+        }
+
+        // ==================== 应用状态 ====================
+
+        const state = {
+            file1Content: '',
+            file1Name: '',
+            file2Content: '',
+            file2Name: '',
+            diffResult: null
+        };
+
+        // ==================== DOM 元素 ====================
+
+        const elements = {
+            upload1: document.getElementById('upload1'),
+            upload2: document.getElementById('upload2'),
+            file1: document.getElementById('file1'),
+            file2: document.getElementById('file2'),
+            fileName1: document.getElementById('fileName1'),
+            fileName2: document.getElementById('fileName2'),
+            compareBtn: document.getElementById('compareBtn'),
+            refreshBtn: document.getElementById('refreshBtn'),
+            clearBtn: document.getElementById('clearBtn'),
+            copyBtn: document.getElementById('copyBtn'),
+            downloadBtn: document.getElementById('downloadBtn'),
+            diffOutput: document.getElementById('diffOutput'),
+            stats: document.getElementById('stats'),
+            languageFilter: document.getElementById('languageFilter'),
+            diffGranularity: document.getElementById('diffGranularity'),
+            showUnchanged: document.getElementById('showUnchanged'),
+            showInlineDiff: document.getElementById('showInlineDiff')
+        };
+
+        // ==================== 文件上传 ====================
+
+        function setupUpload(uploadBox, fileInput, fileName, stateKey, nameKey) {
+            uploadBox.addEventListener('click', () => fileInput.click());
+
+            uploadBox.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadBox.classList.add('dragover');
+            });
+
+            uploadBox.addEventListener('dragleave', () => {
+                uploadBox.classList.remove('dragover');
+            });
+
+            uploadBox.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadBox.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file) handleFile(file, fileName, stateKey, nameKey);
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) handleFile(file, fileName, stateKey, nameKey);
+            });
+        }
+
+        function handleFile(file, fileNameEl, stateKey, nameKey) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                state[stateKey] = e.target.result;
+                state[nameKey] = file.name;
+                fileNameEl.textContent = file.name;
+                fileNameEl.style.display = 'block';
+            };
+            reader.readAsText(file);
+        }
+
+        // ==================== 对比处理 ====================
+
+        function compare() {
+            if (!state.file1Content || !state.file2Content) {
+                alert('请上传两个文件进行对比');
+                return;
+            }
+
+            // 显示加载提示（对大文件很重要）
+            const loadingHtml = '<div style="text-align: center; padding: 20px; color: #4fc3f7;"><span class="loading-spinner"></span> 正在处理文档，请稍候...<br><small style="color:#888">大文件可能需要几秒钟，请耐心等待</small></div>';
+            elements.diffOutput.innerHTML = loadingHtml;
+
+            // 使用 setTimeout 让 UI 有机会更新
+            setTimeout(() => {
+                try {
+                    console.log('=== 开始对比 ===');
+                    console.log('文件1:', state.file1Name, '-', state.file1Content.length, '字节');
+                    console.log('文件2:', state.file2Name, '-', state.file2Content.length, '字节');
+
+                    const engine = new SemanticDiffEngine();
+                    const options = {
+                        granularity: elements.diffGranularity.value,
+                        languageMode: elements.languageFilter.value,
+                        similarityThreshold: 0.6
+                    };
+
+                    console.log('对比模式:', options.granularity);
+                    console.time('对比耗时');
+
+                    const results = engine.diff(state.file1Content, state.file2Content, options);
+
+                    console.timeEnd('对比耗时');
+                    console.log('结果数量:', Array.isArray(results) ? results.length : '非数组');
+
+                    state.diffResult = {
+                        results,
+                        options,
+                        file1Name: state.file1Name,
+                        file2Name: state.file2Name
+                    };
+
+                    renderDiff();
+                    console.log('=== 对比完成 ===');
+                } catch (e) {
+                    console.error('对比出错:', e);
+                    console.error('错误堆栈:', e.stack);
+                    const stackInfo = e.stack ? `<br><br><details><summary style="cursor:pointer;color:#888">详细错误信息</summary><pre style="margin-top:10px;padding:10px;background:rgba(0,0,0,0.3);overflow:auto;font-size:11px;white-space:pre-wrap;">${e.stack}</pre></details>` : '';
+                    elements.diffOutput.innerHTML = `<div style="color: #f44336; padding: 20px;"><strong>处理出错:</strong> ${e.message}${stackInfo}<br><br><div style="color:#888;font-size:12px;">建议：大文件请使用"按行"或"按段落"模式<br>"精确词级"模式适合小文件或单独段落对比</div></div>`;
+                }
+            }, 50);
+        }
+
+        function renderDiff() {
+            if (!state.diffResult) return;
+
+            const { results, options, file1Name, file2Name } = state.diffResult;
+            const showUnchanged = elements.showUnchanged.checked;
+            const showInlineDiff = elements.showInlineDiff.checked;
+
+            // 词级模式的渲染
+            if (options.granularity === 'word') {
+                renderWordLevelDiff(results, options, file1Name, file2Name, showUnchanged);
+                return;
+            }
+
+            // 统计
+            const stats = {
+                added: results.filter(r => r.type === 'added').length,
+                removed: results.filter(r => r.type === 'removed').length,
+                modified: results.filter(r => r.type === 'modified').length,
+                unchanged: results.filter(r => r.type === 'unchanged').length
+            };
+
+            const langLabel = {
+                'all': '中英文',
+                'chinese': '仅中文',
+                'english': '仅英文'
+            }[options.languageMode] || '中英文';
+
+            elements.stats.innerHTML = `
+                <span class="stat-added">+${stats.added} 新增</span>
+                <span class="stat-removed">-${stats.removed} 删除</span>
+                <span class="stat-modified">~${stats.modified} 修改</span>
+                <span class="stat-unchanged">${stats.unchanged} 未变</span>
+                <span style="color: #666;">[${langLabel}]</span>
+            `;
+
+            // 渲染 - Word 修订模式风格
+            let html = `<div class="diff-line header">
+                文档对比: ${file1Name || 'file1.md'} → ${file2Name || 'file2.md'}
+            </div>\n`;
+
+            const wordDiff = new WordDiffCalculator();
+
+            results.forEach((result, idx) => {
+                if (result.type === 'unchanged' && !showUnchanged) return;
+
+                if (result.type === 'unchanged') {
+                    // 未修改的行 - 简单显示
+                    const displayContent = escapeHtml(result.newContent || '');
+                    html += `<div class="diff-line unchanged">
+                        <span class="line-num">${result.oldIndex !== null ? result.oldIndex + 1 : ''}</span>
+                        <span class="line-num">${result.newIndex !== null ? result.newIndex + 1 : ''}</span>
+                        <span class="line-sign space"> </span>
+                        <span class="line-content">${displayContent}</span>
+                    </div>\n`;
+                }
+                else if (result.type === 'added') {
+                    // 新增的行 - 绿色高亮
+                    const displayContent = escapeHtml(result.newContent || '');
+                    html += `<div class="diff-line added">
+                        <span class="line-num"></span>
+                        <span class="line-num">${result.newIndex + 1}</span>
+                        <span class="line-sign plus">+</span>
+                        <span class="line-content">${displayContent}<span class="change-type-badge badge-added">新增</span></span>
+                    </div>\n`;
+                }
+                else if (result.type === 'removed') {
+                    // 删除的行 - 红色删除线
+                    const displayContent = escapeHtml(result.oldContent || '');
+                    html += `<div class="diff-line removed">
+                        <span class="line-num">${result.oldIndex + 1}</span>
+                        <span class="line-num"></span>
+                        <span class="line-sign minus">-</span>
+                        <span class="line-content"><s>${displayContent}</s><span class="change-type-badge badge-removed">删除</span></span>
+                    </div>\n`;
+                }
+                else if (result.type === 'modified' && showInlineDiff) {
+                    // 修改的行 - Word 修订模式风格
+                    const { html: revisionHTML, hasChanges } = result.wordDiff ||
+                        wordDiff.generateRevisionHTML(result.oldContent, result.newContent);
+
+                    // 显示合并后的修订行
+                    html += `<div class="diff-line modified-new" style="background: rgba(255, 152, 0, 0.1); border-left: 4px solid #ff9800;">
+                        <span class="line-num">${result.oldIndex !== null ? result.oldIndex + 1 : ''}</span>
+                        <span class="line-num">${result.newIndex + 1}</span>
+                        <span class="line-sign tilde">~</span>
+                        <span class="line-content revision-track">${revisionHTML}<span class="change-type-badge badge-modified">修改</span></span>
+                    </div>\n`;
+                }
+                else if (result.type === 'modified' && !showInlineDiff) {
+                    // 不显示行内差异时，显示旧行和新行
+                    html += `<div class="diff-line modified-old">
+                        <span class="line-num">${result.oldIndex + 1}</span>
+                        <span class="line-num"></span>
+                        <span class="line-sign minus">-</span>
+                        <span class="line-content">${escapeHtml(result.oldContent || '')}</span>
+                    </div>\n`;
+                    html += `<div class="diff-line modified-new">
+                        <span class="line-num"></span>
+                        <span class="line-num">${result.newIndex + 1}</span>
+                        <span class="line-sign plus">+</span>
+                        <span class="line-content">${escapeHtml(result.newContent || '')}<span class="change-type-badge badge-modified">修改</span></span>
+                    </div>\n`;
+                }
+            });
+
+            elements.diffOutput.innerHTML = html;
+        }
+
+        // 词级模式的渲染函数
+        function renderWordLevelDiff(segments, options, file1Name, file2Name, showUnchanged) {
+            // 防御性检查
+            if (!segments || !Array.isArray(segments)) {
+                elements.diffOutput.innerHTML = '<div style="color: #f44336; padding: 20px;">渲染出错: 无效的对比结果</div>';
+                return;
+            }
+
+            // 计算统计
+            let stats = { added: 0, removed: 0, unchanged: 0, modified: 0 };
+            segments.forEach(seg => {
+                if (seg.hasChanges) stats.modified++;
+                else stats.unchanged++;
+            });
+
+            const langLabel = {
+                'all': '中英文',
+                'chinese': '仅中文',
+                'english': '仅英文'
+            }[options.languageMode] || '中英文';
+
+            elements.stats.innerHTML = `
+                <span class="stat-modified">~${stats.modified} 有变化</span>
+                <span class="stat-unchanged">${stats.unchanged} 未变</span>
+                <span style="color: #666;">[精确词级对比 | ${langLabel}]</span>
+            `;
+
+            // 渲染
+            let html = `<div class="diff-line header">
+                精确词级对比: ${file1Name || 'file1.md'} → ${file2Name || 'file2.md'}
+            </div>\n`;
+
+            segments.forEach((segment, idx) => {
+                if (!segment.hasChanges && !showUnchanged) return;
+
+                if (segment.hasChanges) {
+                    html += `<div class="diff-line modified-new" style="background: rgba(255, 152, 0, 0.1); border-left: 4px solid #ff9800;">
+                        <span class="line-num">${idx + 1}</span>
+                        <span class="line-sign tilde">~</span>
+                        <span class="line-content revision-track">${segment.html}</span>
+                    </div>\n`;
+                } else {
+                    html += `<div class="diff-line unchanged">
+                        <span class="line-num">${idx + 1}</span>
+                        <span class="line-sign space"> </span>
+                        <span class="line-content">${segment.html}</span>
+                    </div>\n`;
+                }
+            });
+
+            elements.diffOutput.innerHTML = html;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ==================== 操作函数 ====================
+
+        function clear() {
+            state.file1Content = '';
+            state.file1Name = '';
+            state.file2Content = '';
+            state.file2Name = '';
+            state.diffResult = null;
+
+            elements.fileName1.textContent = '';
+            elements.fileName2.textContent = '';
+            elements.file1.value = '';
+            elements.file2.value = '';
+            elements.stats.innerHTML = '';
+            elements.diffOutput.innerHTML = `
+                <div class="empty-state">
+                    <p>上传两个 Markdown 文件并点击"开始对比"查看差异</p>
+                </div>
+            `;
+        }
+
+        function copyResult() {
+            if (!state.diffResult) {
+                alert('没有可复制的对比结果');
+                return;
+            }
+
+            const text = generateReportText();
+            navigator.clipboard.writeText(text).then(() => {
+                alert('已复制到剪贴板');
+            }).catch(() => {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                alert('已复制到剪贴板');
+            });
+        }
+
+        function generateReportText() {
+            if (!state.diffResult) return '';
+
+            const { results, options, file1Name, file2Name } = state.diffResult;
+
+            const stats = {
+                added: results.filter(r => r.type === 'added').length,
+                removed: results.filter(r => r.type === 'removed').length,
+                modified: results.filter(r => r.type === 'modified').length,
+                unchanged: results.filter(r => r.type === 'unchanged').length
+            };
+
+            let text = `# 文档对比报告\n\n`;
+            text += `原始文件: ${file1Name || 'file1.md'}\n`;
+            text += `修改文件: ${file2Name || 'file2.md'}\n`;
+            text += `对比模式: ${options.languageMode === 'chinese' ? '仅中文' : options.languageMode === 'english' ? '仅英文' : '中英文'}\n`;
+            text += `对比粒度: ${options.granularity === 'paragraph' ? '段落' : '行'}\n\n`;
+
+            text += `## 变更统计\n`;
+            text += `- 新增: ${stats.added}\n`;
+            text += `- 删除: ${stats.removed}\n`;
+            text += `- 修改: ${stats.modified}\n`;
+            text += `- 未变: ${stats.unchanged}\n\n`;
+
+            text += `## 详细差异\n\n`;
+
+            const symbols = { 'added': '+', 'removed': '-', 'modified': '~', 'unchanged': ' ' };
+
+            results.forEach(result => {
+                if (result.type === 'unchanged') return;
+
+                const symbol = symbols[result.type];
+
+                if (result.type === 'added') {
+                    text += `${symbol} ${result.newContent}\n`;
+                } else if (result.type === 'removed') {
+                    text += `${symbol} ${result.oldContent}\n`;
+                } else if (result.type === 'modified') {
+                    text += `~ [修改]\n`;
+                    text += `  < ${result.oldContent}\n`;
+                    text += `  > ${result.newContent}\n`;
+                }
+            });
+
+            return text;
+        }
+
+        function downloadResult() {
+            if (!state.diffResult) {
+                alert('没有可下载的对比结果');
+                return;
+            }
+
+            const text = generateReportText();
+            const blob = new Blob([text], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `diff_report_${Date.now()}.md`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // ==================== 初始化 ====================
+
+        setupUpload(elements.upload1, elements.file1, elements.fileName1, 'file1Content', 'file1Name');
+        setupUpload(elements.upload2, elements.file2, elements.fileName2, 'file2Content', 'file2Name');
+
+        elements.compareBtn.addEventListener('click', compare);
+        elements.refreshBtn.addEventListener('click', () => {
+            if (state.file1Content && state.file2Content) {
+                compare();
+            } else {
+                alert('请先上传两个文件');
+            }
+        });
+        elements.clearBtn.addEventListener('click', clear);
+        elements.copyBtn.addEventListener('click', copyResult);
+        elements.downloadBtn.addEventListener('click', downloadResult);
+
+        // 选项变化时重新对比
+        elements.languageFilter.addEventListener('change', () => {
+            if (state.file1Content && state.file2Content) compare();
+        });
+
+        elements.diffGranularity.addEventListener('change', () => {
+            if (state.file1Content && state.file2Content) compare();
+        });
+
+        elements.showUnchanged.addEventListener('change', renderDiff);
+        elements.showInlineDiff.addEventListener('change', renderDiff);
+    </script>
+</body>
+</html>
